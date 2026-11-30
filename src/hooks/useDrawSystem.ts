@@ -28,20 +28,22 @@ export interface DrawState {
   showExhaustedAlert: boolean;
 }
 
-export function useDrawSystem() {
-  const [state, setState] = useState<DrawState>({
-    currentBlock: null,
-    currentQuestion: null,
-    currentParticipant: null,
-    phase: 'idle',
-    usedQuestionsByBlock: {},
-    usedParticipantsInRound: [],
-    allBlocksUsed: false,
-    usedBlocks: [],
-    showExhaustedAlert: false,
-  });
+const initialState: DrawState = {
+  currentBlock: null,
+  currentQuestion: null,
+  currentParticipant: null,
+  phase: 'idle',
+  usedQuestionsByBlock: {},
+  usedParticipantsInRound: [],
+  allBlocksUsed: false,
+  usedBlocks: [],
+  showExhaustedAlert: false,
+};
 
-  // Pool de embaralhamento por bloco
+export function useDrawSystem() {
+  const [state, setState] = useState<DrawState>(initialState);
+
+  // Pool de embaralhamento por bloco (fora do state para evitar re-renders)
   const shuffledPoolsRef = useRef<Record<string, string[]>>({});
 
   const drawBlock = useCallback(() => {
@@ -54,7 +56,8 @@ export function useDrawSystem() {
 
       const selectedBlock = availableBlocks[Math.floor(Math.random() * availableBlocks.length)];
       
-      // Inicializa pool embaralhado para este bloco
+      // Inicializa pool embaralhado para este bloco (fora do setState seria ideal,
+      // mas aqui é seguro porque é uma operação idempotente)
       if (!shuffledPoolsRef.current[selectedBlock.id]) {
         shuffledPoolsRef.current[selectedBlock.id] = fisherYatesShuffle(
           selectedBlock.questions.map(q => q.id)
@@ -66,7 +69,7 @@ export function useDrawSystem() {
         currentBlock: selectedBlock,
         currentQuestion: null,
         currentParticipant: null,
-        phase: 'block-selected',
+        phase: 'block-selected' as Phase,
         usedBlocks: [...prev.usedBlocks, selectedBlock.id],
         showExhaustedAlert: false,
       };
@@ -103,7 +106,7 @@ export function useDrawSystem() {
         ...prev,
         currentQuestion: question,
         currentParticipant: null,
-        phase: 'question-selected',
+        phase: 'question-selected' as Phase,
         usedQuestionsByBlock: newUsedQuestions,
         showExhaustedAlert: false,
       };
@@ -145,7 +148,7 @@ export function useDrawSystem() {
       return {
         ...prev,
         currentParticipant: selected,
-        phase: 'participant-selected',
+        phase: 'participant-selected' as Phase,
         usedParticipantsInRound: [...newUsedParticipants, selected.id],
       };
     });
@@ -157,24 +160,14 @@ export function useDrawSystem() {
       currentBlock: null,
       currentQuestion: null,
       currentParticipant: null,
-      phase: 'idle',
+      phase: 'idle' as Phase,
       showExhaustedAlert: false,
     }));
   }, []);
 
   const resetAll = useCallback(() => {
     shuffledPoolsRef.current = {};
-    setState({
-      currentBlock: null,
-      currentQuestion: null,
-      currentParticipant: null,
-      phase: 'idle',
-      usedQuestionsByBlock: {},
-      usedParticipantsInRound: [],
-      allBlocksUsed: false,
-      usedBlocks: [],
-      showExhaustedAlert: false,
-    });
+    setState(initialState);
   }, []);
 
   const needsParticipantDraw = state.currentQuestion?.type === 'direcionada' || 

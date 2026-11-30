@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useDrawSystem } from './hooks/useDrawSystem';
 import { useTimer } from './hooks/useTimer';
 import { ProjectionScreen } from './components/ProjectionScreen';
@@ -12,30 +12,51 @@ function App() {
   const drawSystem = useDrawSystem();
   const timer = useTimer();
 
-  // Sincronização entre abas via BroadcastChannel
-  const [channel] = useState(() => new BroadcastChannel('senac-event'));
+  // BroadcastChannel via ref (não causa re-render)
+  const channelRef = useRef<BroadcastChannel | null>(null);
 
-  // Envia estado para a tela de projeção
-  const broadcastState = useCallback(() => {
-    channel.postMessage({
-      type: 'STATE_UPDATE',
-      payload: {
-        currentBlock: drawSystem.state.currentBlock,
-        currentQuestion: drawSystem.state.currentQuestion,
-        currentParticipant: drawSystem.state.currentParticipant,
-        phase: drawSystem.state.phase,
-        timerSeconds: timer.seconds,
-        timerPercentage: timer.percentage,
-        isWarning: timer.isWarning,
-        isFinished: timer.isFinished,
-      },
-    });
-  }, [channel, drawSystem.state, timer]);
-
-  // Broadcast a cada mudança
+  // Inicializa o channel uma vez
   useEffect(() => {
-    broadcastState();
-  }, [broadcastState]);
+    try {
+      channelRef.current = new BroadcastChannel('senac-event');
+    } catch {
+      // BroadcastChannel não suportado - ignora silenciosamente
+    }
+    return () => {
+      channelRef.current?.close();
+    };
+  }, []);
+
+  // Broadcast a cada mudança de estado
+  useEffect(() => {
+    if (!channelRef.current) return;
+    try {
+      channelRef.current.postMessage({
+        type: 'STATE_UPDATE',
+        payload: {
+          currentBlock: drawSystem.state.currentBlock,
+          currentQuestion: drawSystem.state.currentQuestion,
+          currentParticipant: drawSystem.state.currentParticipant,
+          phase: drawSystem.state.phase,
+          timerSeconds: timer.seconds,
+          timerPercentage: timer.percentage,
+          isWarning: timer.isWarning,
+          isFinished: timer.isFinished,
+        },
+      });
+    } catch {
+      // ignora erros de serialização
+    }
+  }, [
+    drawSystem.state.currentBlock,
+    drawSystem.state.currentQuestion,
+    drawSystem.state.currentParticipant,
+    drawSystem.state.phase,
+    timer.seconds,
+    timer.percentage,
+    timer.isWarning,
+    timer.isFinished,
+  ]);
 
   // Home Screen
   if (view === 'home') {

@@ -26,25 +26,34 @@ export function useTimer() {
     setTotalSeconds(60);
   }, []);
 
+  // Efeito do timer - usa apenas isRunning como dependência
   useEffect(() => {
-    if (isRunning && seconds > 0) {
+    if (isRunning) {
       intervalRef.current = setInterval(() => {
         setSeconds(prev => {
           if (prev <= 1) {
+            // Para o timer quando chegar a 0
             setIsRunning(false);
             return 0;
           }
           return prev - 1;
         });
       }, 1000);
+    } else {
+      // Limpa o interval quando pausado
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
     }
 
     return () => {
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
+        intervalRef.current = null;
       }
     };
-  }, [isRunning, seconds]);
+  }, [isRunning]);
 
   const percentage = totalSeconds > 0 ? (seconds / totalSeconds) * 100 : 0;
   const isWarning = seconds <= 10 && seconds > 0;
